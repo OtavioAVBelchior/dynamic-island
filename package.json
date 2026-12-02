@@ -73,6 +73,10 @@
       {
         "from": "integrations",
         "to": "integrations"
+      },
+      {
+        "from": "build",
+        "to": "build"
       }
     ],
     "win": {

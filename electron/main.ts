@@ -151,8 +151,10 @@ function getHookScriptPath(): string {
 
 function getIconPath(): string {
   const candidates = [
-    path.join(app.getAppPath(), 'build', 'icon.png'),
+    path.join(process.resourcesPath || '', 'build', 'icon.ico'),
     path.join(process.resourcesPath || '', 'build', 'icon.png'),
+    path.join(app.getAppPath(), 'build', 'icon.ico'),
+    path.join(app.getAppPath(), 'build', 'icon.png'),
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -190,9 +192,21 @@ function broadcastState() {
   }
 }
 
+let selectedDisplayId: number | null = null;
+
+function getTargetDisplay() {
+  const all = screen.getAllDisplays();
+  if (selectedDisplayId !== null) {
+    const found = all.find((d) => d.id === selectedDisplayId);
+    if (found) return found;
+  }
+  return screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+}
+
 function positionWindowTopCenter(win: BrowserWindow) {
-  const primary = screen.getPrimaryDisplay();
-  const { x, y, width } = primary.bounds;
+  const target = getTargetDisplay();
+  selectedDisplayId = target.id;
+  const { x, y, width } = target.bounds;
   const targetX = Math.round(x + (width - WINDOW_WIDTH) / 2);
   const targetY = y + 8;
   win.setBounds({
@@ -218,7 +232,7 @@ function createWindow() {
     hasShadow: false,
     alwaysOnTop: true,
     focusable: true,
-    backgroundColor: '#00000000',
+    show: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -230,6 +244,23 @@ function createWindow() {
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mainWindow.setIgnoreMouseEvents(true, { forward: true });
   positionWindowTopCenter(mainWindow);
+
+  mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    console.error('[DynamicIsland] did-fail-load:', code, desc, url);
+  });
+
+  mainWindow.webContents.on('console-message', (_e, level, message) => {
+    if (level >= 2) {
+      console.error('[DynamicIsland Renderer]', message);
+    }
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    positionWindowTopCenter(mainWindow);
+    mainWindow.showInactive();
+    mainWindow.moveTop();
+  });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://127.0.0.1:5173';
   if (!app.isPackaged && process.env.NODE_ENV !== 'production') {
@@ -258,6 +289,22 @@ function createTray() {
 
   const rebuildMenu = () => {
     const isVisible = mainWindow?.isVisible() ?? true;
+    const displays = screen.getAllDisplays();
+    const monitorItems = displays.map((d, idx) => ({
+      label: `Monitor ${idx + 1} (${d.bounds.width}x${d.bounds.height})${
+        d.id === selectedDisplayId ? ' ✓' : ''
+      }`,
+      click: () => {
+        selectedDisplayId = d.id;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          positionWindowTopCenter(mainWindow);
+          mainWindow.showInactive();
+          mainWindow.moveTop();
+        }
+        rebuildMenu();
+      },
+    }));
+
     const contextMenu = Menu.buildFromTemplate([
       {
         label: isVisible ? 'Ocultar Dynamic Island' : 'Mostrar Dynamic Island',
@@ -270,6 +317,10 @@ function createTray() {
           }
           rebuildMenu();
         },
+      },
+      {
+        label: 'Escolher Monitor',
+        submenu: monitorItems,
       },
       { type: 'separator' },
       {
