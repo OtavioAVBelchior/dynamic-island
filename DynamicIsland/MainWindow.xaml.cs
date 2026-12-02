@@ -60,6 +60,10 @@ public partial class MainWindow : Window
     private WinForms.NotifyIcon? _trayIcon;
     private int _selectedScreenIndex = -1;
     private readonly string? _captureOutDir;
+    private bool _pointerDown;
+    private bool _isDragging;
+    private System.Drawing.Point _dragStartCursor;
+    private double _dragStartLeft;
 
     public MainWindow(string? captureOutDir = null)
     {
@@ -77,11 +81,11 @@ public partial class MainWindow : Window
             };
         }
 
-        _idleTimer.Interval = TimeSpan.FromSeconds(5.0);
+        _idleTimer.Interval = TimeSpan.FromMilliseconds(850);
         _idleTimer.Tick += (_, _) =>
         {
             _idleTimer.Stop();
-            if (!_isHovered && !_isExpanded && _pendingApprovals.Count == 0)
+            if (!_isHovered && !_isExpanded && !_isDragging && _pendingApprovals.Count == 0)
             {
                 SetMode(IslandMode.Hidden);
             }
@@ -352,14 +356,14 @@ public partial class MainWindow : Window
             ? new CornerRadius(14)
             : new CornerRadius(20);
 
-        var dur = TimeSpan.FromMilliseconds(mode == IslandMode.Hidden ? 240 : 340);
+        var dur = TimeSpan.FromMilliseconds(mode == IslandMode.Hidden ? 160 : 280);
         IEasingFunction ease = mode == IslandMode.Hidden
             ? new CubicEase { EasingMode = EasingMode.EaseOut }
-            : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.24 };
+            : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.22 };
 
         IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(targetWidth, dur) { EasingFunction = ease });
         IslandSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(targetY, dur) { EasingFunction = ease });
-        IslandShell.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(200)));
+        IslandShell.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(150)));
         EnforceTopmost();
     }
 
@@ -599,11 +603,78 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CompactView_Click(object sender, MouseButtonEventArgs e)
+    private void DragHandle_MouseDown(object sender, MouseButtonEventArgs e)
     {
-        _isExpanded = true;
-        _idleTimer.Stop();
-        SetMode(IslandMode.Expanded);
+        if (e.OriginalSource is DependencyObject dep && FindParentButton(dep) != null)
+            return;
+
+        _pointerDown = true;
+        _isDragging = false;
+        _dragStartCursor = WinForms.Cursor.Position;
+        _dragStartLeft = Left;
+        (sender as UIElement)?.CaptureMouse();
+    }
+
+    private void DragHandle_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_pointerDown || e.LeftButton != MouseButtonState.Pressed) return;
+
+        var cur = WinForms.Cursor.Position;
+        double dxPx = cur.X - _dragStartCursor.X;
+        if (!_isDragging && Math.Abs(dxPx) >= 4)
+        {
+            _isDragging = true;
+        }
+
+        if (_isDragging)
+        {
+            var source = PresentationSource.FromVisual(this);
+            double dpiX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
+            double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+            Left = _dragStartLeft + (dxPx / dpiX);
+
+            // Snap top edge to whichever monitor the cursor is currently on
+            var screens = WinForms.Screen.AllScreens;
+            int idx = Array.FindIndex(screens, s => s.Bounds.Contains(cur));
+            if (idx >= 0)
+            {
+                _selectedScreenIndex = idx;
+                Top = screens[idx].Bounds.Top / dpiY;
+            }
+        }
+    }
+
+    private void DragHandle_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _pointerDown = false;
+        _isDragging = false;
+        (sender as UIElement)?.ReleaseMouseCapture();
+    }
+
+    private void CompactView_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        bool wasDragging = _isDragging;
+        _pointerDown = false;
+        _isDragging = false;
+        (sender as UIElement)?.ReleaseMouseCapture();
+
+        if (!wasDragging)
+        {
+            _isExpanded = true;
+            _idleTimer.Stop();
+            SetMode(IslandMode.Expanded);
+        }
+    }
+
+    private static System.Windows.Controls.Button? FindParentButton(DependencyObject child)
+    {
+        DependencyObject? current = child;
+        while (current != null)
+        {
+            if (current is System.Windows.Controls.Button btn) return btn;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 
     private void CloseExpanded_Click(object sender, RoutedEventArgs e)

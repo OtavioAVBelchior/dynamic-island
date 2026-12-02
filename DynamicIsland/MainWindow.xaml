@@ -125,7 +125,9 @@
 
                     <!-- STATE 1: SLIM DUAL-AGENT PILL (122x28) -->
                     <Grid x:Name="CompactView" Height="28" Cursor="Hand"
-                          MouseLeftButtonUp="CompactView_Click">
+                          MouseLeftButtonDown="DragHandle_MouseDown"
+                          MouseMove="DragHandle_MouseMove"
+                          MouseLeftButtonUp="CompactView_MouseUp">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -247,8 +249,11 @@
 
                     <!-- STATE 3: SLIM EXPANDED DRAWER -->
                     <StackPanel x:Name="ExpandedView" Margin="11,9,11,9" Visibility="Collapsed">
-                        <!-- Header -->
-                        <Grid Margin="0,0,0,8">
+                        <!-- Header (draggable) -->
+                        <Grid Margin="0,0,0,8" Background="Transparent" Cursor="SizeWE"
+                              MouseLeftButtonDown="DragHandle_MouseDown"
+                              MouseMove="DragHandle_MouseMove"
+                              MouseLeftButtonUp="DragHandle_MouseUp">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl x:Name="HeaderLogo1" Margin="0,0,4,0"/>
                                 <ContentControl x:Name="HeaderLogo2" Margin="0,0,6,0"/>
