@@ -24,6 +24,13 @@ public partial class App : System.Windows.Application
             LogError("UnhandledException", ex.ExceptionObject as Exception);
         };
 
+        if (e.Args.Length >= 2 && e.Args[0] == "--capture-docs")
+        {
+            var win = new MainWindow(captureOutDir: e.Args[1]);
+            win.Show();
+            return;
+        }
+
         _singleInstanceMutex = new Mutex(true, "DynamicIslandWindows11_SingleInstance_v2", out bool createdNew);
         if (!createdNew)
         {

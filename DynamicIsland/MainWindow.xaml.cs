@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DynamicIsland.Models;
@@ -47,9 +48,11 @@ public partial class MainWindow : Window
     private bool _isExpanded;
     private WinForms.NotifyIcon? _trayIcon;
     private int _selectedScreenIndex = -1;
+    private readonly string? _captureOutDir;
 
-    public MainWindow()
+    public MainWindow(string? captureOutDir = null)
     {
+        _captureOutDir = captureOutDir;
         InitializeComponent();
 
         foreach (AgentId id in new[] { AgentId.Claude, AgentId.Agy, AgentId.Codex, AgentId.Grok, AgentId.Gemini, AgentId.Custom })
@@ -95,10 +98,21 @@ public partial class MainWindow : Window
         if (_selectedScreenIndex < 0) _selectedScreenIndex = 0;
 
         PositionOnSelectedScreen();
-        SetupBridge();
-        SetupTray();
         RefreshLogos();
         RebuildAgentsList();
+
+        if (!string.IsNullOrWhiteSpace(_captureOutDir))
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                CaptureDocsScreenshots(_captureOutDir);
+                System.Windows.Application.Current.Shutdown();
+            }));
+            return;
+        }
+
+        SetupBridge();
+        SetupTray();
         ScanProcesses();
 
         if (Resources["WaveStoryboard"] is Storyboard sb) sb.Begin(this);
@@ -604,6 +618,102 @@ public partial class MainWindow : Window
             _isExpanded = false;
             SetMode(IslandMode.Compact);
         }
+    }
+
+    private void CaptureDocsScreenshots(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+
+        void RenderShot(string fileName, int canvasW, int canvasH)
+        {
+            IslandShell.BeginAnimation(WidthProperty, null);
+            IslandShell.BeginAnimation(OpacityProperty, null);
+            IslandSlide.BeginAnimation(TranslateTransform.YProperty, null);
+            IslandShell.Opacity = 1;
+            IslandSlide.Y = 0;
+
+            UpdateLayout();
+
+            // Render actual WPF IslandShell over a clean macOS-style dark gradient backdrop
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                var bg = new LinearGradientBrush(
+                    (Color)ColorConverter.ConvertFromString("#0B1020"),
+                    (Color)ColorConverter.ConvertFromString("#151C32"),
+                    new System.Windows.Point(0, 0),
+                    new System.Windows.Point(1, 1));
+                dc.DrawRectangle(bg, null, new Rect(0, 0, canvasW, canvasH));
+
+                var glow1 = new RadialGradientBrush(
+                    Color.FromArgb(70, 56, 189, 248),
+                    Color.FromArgb(0, 56, 189, 248));
+                dc.DrawEllipse(glow1, null, new System.Windows.Point(canvasW * 0.25, canvasH * 0.2), 180, 110);
+
+                var glow2 = new RadialGradientBrush(
+                    Color.FromArgb(65, 224, 123, 84),
+                    Color.FromArgb(0, 224, 123, 84));
+                dc.DrawEllipse(glow2, null, new System.Windows.Point(canvasW * 0.78, canvasH * 0.25), 180, 110);
+
+                var vb = new VisualBrush(IslandShell) { Stretch = Stretch.None };
+                double w = IslandShell.ActualWidth;
+                double h = IslandShell.ActualHeight;
+                dc.DrawRectangle(vb, null, new Rect((canvasW - w) / 2.0, 18, w, h));
+            }
+
+            const double scale = 2.0;
+            var rtb = new RenderTargetBitmap(
+                (int)(canvasW * scale),
+                (int)(canvasH * scale),
+                96 * scale,
+                96 * scale,
+                PixelFormats.Pbgra32);
+            rtb.Render(dv);
+
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(System.IO.Path.Combine(outDir, fileName));
+            enc.Save(fs);
+        }
+
+        // 1. Compact slim dual-agent pill
+        _pendingApprovals.Clear();
+        _isExpanded = false;
+        IdleView.Visibility = Visibility.Collapsed;
+        CompactView.Visibility = Visibility.Visible;
+        ApprovalView.Visibility = Visibility.Collapsed;
+        ExpandedView.Visibility = Visibility.Collapsed;
+        IslandShell.Width = 122;
+        IslandShell.CornerRadius = new CornerRadius(14);
+        RenderShot("compact-pill.png", 360, 74);
+
+        // 2. Real Approval Notification (Claude Code)
+        _pendingApprovals.Clear();
+        _pendingApprovals.Add(new ApprovalRequest
+        {
+            Agent = AgentId.Claude,
+            Tool = "Bash",
+            Title = "Permitir comando no terminal?",
+            Command = "git push origin main"
+        });
+        UpdateApprovalUI();
+        CompactView.Visibility = Visibility.Collapsed;
+        ApprovalView.Visibility = Visibility.Visible;
+        ExpandedView.Visibility = Visibility.Collapsed;
+        IslandShell.Width = 308;
+        IslandShell.CornerRadius = new CornerRadius(20);
+        RenderShot("approval-notification.png", 420, 156);
+
+        // 3. Slim Expanded Panel
+        _pendingApprovals.Clear();
+        _agents[AgentId.Claude].DetectedByProcess = true;
+        _agents[AgentId.Agy].DetectedByProcess = true;
+        RebuildAgentsList();
+        ApprovalView.Visibility = Visibility.Collapsed;
+        ExpandedView.Visibility = Visibility.Visible;
+        IslandShell.Width = 304;
+        IslandShell.CornerRadius = new CornerRadius(20);
+        RenderShot("expanded-panel.png", 420, 290);
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)

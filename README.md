@@ -8,6 +8,14 @@ Uma **Dynamic Island** nativa, ultraleve e fluida para **Windows 11**, construí
 
 ---
 
+## Preview
+
+| Pílula Slim (Dual-Agent) | Notificação de Aprovação Real | Painel de Controle |
+| :---: | :---: | :---: |
+| ![Compact Pill](./docs/screenshots/compact-pill.png) | ![Approval Notification](./docs/screenshots/approval-notification.png) | ![Expanded Panel](./docs/screenshots/expanded-panel.png) |
+
+---
+
 ## Por que Nativo (.NET 8 WPF)?
 
 - **Ultraleve:** sem Chromium/Electron — consome apenas uma fração de RAM (~30–45 MB), processo único, e gera um executável `.exe` de ~430 KB.
