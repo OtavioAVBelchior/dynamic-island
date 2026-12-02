@@ -25,8 +25,8 @@ import type {
 } from '../shared/types';
 
 const DEFAULT_PORT = 47891;
-const WINDOW_WIDTH = 560;
-const WINDOW_HEIGHT = 480;
+const WINDOW_WIDTH = 380;
+const WINDOW_HEIGHT = 360;
 
 const AGENT_META: Record<AgentId, { name: string; shortName: string }> = {
   claude: { name: 'Claude Code', shortName: 'Claude' },
@@ -208,7 +208,7 @@ function positionWindowTopCenter(win: BrowserWindow) {
   selectedDisplayId = target.id;
   const { x, y, width } = target.bounds;
   const targetX = Math.round(x + (width - WINDOW_WIDTH) / 2);
-  const targetY = y + 8;
+  const targetY = y;
   win.setBounds({
     x: targetX,
     y: targetY,
