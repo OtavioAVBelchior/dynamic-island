@@ -88,12 +88,13 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Dynamic-Island-${version}-${arch}-${target}.${ext}"
+      "artifactName": "Dynamic-Island-${version}-${arch}.${ext}"
     },
     "portable": {
       "artifactName": "Dynamic-Island-${version}-portable.exe"
     },
     "nsis": {
+      "artifactName": "Dynamic-Island-${version}-setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
