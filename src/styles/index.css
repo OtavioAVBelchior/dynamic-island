@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  color: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Apple Liquid Glass surface */
+.liquid-glass {
+  position: relative;
+  background: linear-gradient(
+    155deg,
+    rgba(24, 28, 42, 0.80) 0%,
+    rgba(12, 14, 22, 0.86) 55%,
+    rgba(16, 20, 32, 0.82) 100%
+  );
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 20px 50px -12px rgba(0, 0, 0, 0.72),
+    0 4px 16px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 24px rgba(148, 197, 255, 0.06);
+}
+
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.03) 26%,
+    rgba(255, 255, 255, 0) 55%
+  );
+}
+
+.liquid-glass-chip {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.liquid-btn-approve {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 197, 94, 0.34) 0%,
+    rgba(22, 163, 74, 0.24) 100%
+  );
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  box-shadow:
+    0 6px 20px -6px rgba(34, 197, 94, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.liquid-btn-approve:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 197, 94, 0.48) 0%,
+    rgba(22, 163, 74, 0.34) 100%
+  );
+}
+
+.liquid-btn-deny {
+  background: linear-gradient(
+    180deg,
+    rgba(244, 63, 94, 0.28) 0%,
+    rgba(225, 29, 72, 0.18) 100%
+  );
+  border: 1px solid rgba(251, 113, 133, 0.36);
+  box-shadow:
+    0 6px 20px -6px rgba(244, 63, 94, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.liquid-btn-deny:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(244, 63, 94, 0.42) 0%,
+    rgba(225, 29, 72, 0.28) 100%
+  );
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-eq-1 {
+  animation: eq-bar 1.05s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.85s ease-in-out 0.15s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 1.15s ease-in-out 0.3s infinite;
+}
+.animate-eq-4 {
+  animation: eq-bar 0.92s ease-in-out 0.45s infinite;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}

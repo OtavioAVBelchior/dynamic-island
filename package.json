@@ -1,0 +1,104 @@
+{
+  "name": "dynamic-island-windows",
+  "version": "1.0.0",
+  "description": "Apple Liquid Glass Dynamic Island for Windows 11 with live AI agent tracking and interactive approval notifications (Claude, Antigravity, Codex, Grok & more).",
+  "main": "dist-electron/main.cjs",
+  "author": "Otavio Belchior",
+  "license": "MIT",
+  "homepage": "https://github.com/OtavioAVBelchior/dynamic-island",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OtavioAVBelchior/dynamic-island.git"
+  },
+  "keywords": [
+    "dynamic-island",
+    "windows-11",
+    "liquid-glass",
+    "electron",
+    "claude",
+    "codex",
+    "antigravity",
+    "grok",
+    "ai-agents",
+    "desktop-overlay"
+  ],
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "wait-on http://127.0.0.1:5173 && npm run build:electron && electron .",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:icon": "node scripts/generate-icon.mjs",
+    "build": "npm run build:icon && vite build && npm run build:electron",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:portable": "npm run build && electron-builder --win portable",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "framer-motion": "^12.4.7",
+    "lucide-react": "^0.475.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.9",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.10",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^34.2.0",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.0",
+    "postcss": "^8.5.3",
+    "react": "^19.0.10",
+    "react-dom": "^19.0.10",
+    "tailwindcss": "^4.0.9",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.1",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "dev.otaviobelchior.dynamic-island",
+    "productName": "Dynamic Island",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "integrations/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "integrations",
+        "to": "integrations"
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Dynamic-Island-${version}-${arch}-${target}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Dynamic-Island-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Dynamic Island"
+    }
+  }
+}

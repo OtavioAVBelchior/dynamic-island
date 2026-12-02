@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/projetos - pessoais/Dynamic-island/integrations/island-hook.mjs\" --agent claude --event approval"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/projetos - pessoais/Dynamic-island/integrations/island-hook.mjs\" --agent claude --event status"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/projetos - pessoais/Dynamic-island/integrations/island-hook.mjs\" --agent claude --event stop"
+          }
+        ]
+      }
+    ]
+  }
+}
