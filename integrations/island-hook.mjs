@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 /**
  * Dynamic Island Universal AI Agent Hook
- * Works with Claude Code, Antigravity (AGY), OpenAI Codex, Grok, Gemini CLI, or custom scripts.
- *
- * Usage:
- *   node island-hook.mjs --agent claude --event approval --tool Bash --command "npm test"
- *   node island-hook.mjs --agent agy --event status --task "Building UI"
+ * Fires ONLY when an agent genuinely needs human approval or attention (ignores auto-approved tools).
  */
 
 function parseArgs(argv) {
@@ -54,38 +50,33 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${port}`;
 
   const rawStdin = await readStdin();
-  let stdinPayload = {};
+  let payload = {};
   if (rawStdin.trim()) {
     try {
-      stdinPayload = JSON.parse(rawStdin);
+      payload = JSON.parse(rawStdin);
     } catch {
-      stdinPayload = { message: rawStdin.trim() };
+      payload = { message: rawStdin.trim() };
     }
   }
 
   const project =
     args.project ||
-    (stdinPayload.cwd ? String(stdinPayload.cwd).split(/[\\/]/).pop() : undefined) ||
+    (payload.cwd ? String(payload.cwd).split(/[\\/]/).pop() : undefined) ||
     process.cwd().split(/[\\/]/).pop();
 
   try {
-    if (event === 'approval') {
-      const tool =
-        args.tool ||
-        stdinPayload.tool_name ||
-        stdinPayload.tool ||
-        'Tool';
-      const input = stdinPayload.tool_input || stdinPayload.input || {};
+    // Claude Code PermissionRequest hook: ONLY fires when human approval is genuinely required
+    if (event === 'permission' || event === 'approval') {
+      const tool = args.tool || payload.tool_name || payload.tool || 'Tool';
+      const input = payload.tool_input || payload.input || {};
       const command =
         args.command ||
         input.command ||
         input.file_path ||
         input.path ||
-        (typeof input === 'string' ? input : JSON.stringify(input).slice(0, 220)) ||
+        (typeof input === 'string' ? input : JSON.stringify(input).slice(0, 200)) ||
         'Ação solicitada pelo agente';
-      const title =
-        args.title ||
-        `Permitir ${tool}?`;
+      const title = args.title || `Permitir ${tool}?`;
 
       const res = await fetch(`${baseUrl}/api/approval?wait=true`, {
         method: 'POST',
@@ -96,7 +87,7 @@ async function main() {
           title,
           command,
           project,
-          severity: /rm\s+-rf|drop\s+table|force|prod/i.test(String(command))
+          severity: /rm\s+-rf|drop\s+table|--force|prod/i.test(String(command))
             ? 'danger'
             : 'normal',
         }),
@@ -104,10 +95,51 @@ async function main() {
 
       if (!res.ok) process.exit(0);
       const data = await res.json();
+
+      // Return structured Claude Code PermissionRequest decision JSON
+      if (event === 'permission') {
+        const behavior = data.decision === 'allow' ? 'allow' : 'deny';
+        process.stdout.write(
+          JSON.stringify({
+            hookSpecificOutput: {
+              hookEventName: 'PermissionRequest',
+              decision: {
+                behavior,
+                ...(behavior === 'deny'
+                  ? { message: 'Recusado pelo usuário na Dynamic Island.' }
+                  : {}),
+              },
+            },
+          })
+        );
+        process.exit(0);
+      }
+
       if (data.decision === 'deny') {
-        console.error('Ação recusada pelo usuário na Dynamic Island.');
+        console.error('Recusado pelo usuário na Dynamic Island.');
         process.exit(2);
       }
+      process.exit(0);
+    }
+
+    // Claude Code Notification hook: ignore non-interactive notifications
+    if (event === 'notification') {
+      const nType = String(payload.notification_type || '');
+      if (nType && !/permission_prompt|elicitation_dialog/i.test(nType)) {
+        process.exit(0);
+      }
+      await fetch(`${baseUrl}/api/approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent,
+          tool: nType === 'elicitation_dialog' ? 'Pergunta' : 'Permissão',
+          title: payload.title || 'Claude precisa da sua atenção',
+          command: payload.message || 'Confirme no terminal para continuar',
+          project,
+          severity: 'normal',
+        }),
+      });
       process.exit(0);
     }
 
@@ -118,7 +150,7 @@ async function main() {
         body: JSON.stringify({
           agent,
           status: 'done',
-          task: args.task || 'Tarefa concluída',
+          task: args.task || 'Concluído',
           project,
           active: true,
         }),
@@ -126,24 +158,18 @@ async function main() {
       process.exit(0);
     }
 
-    // Default: status update
     await fetch(`${baseUrl}/api/agent/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         agent,
         status: args.status || 'working',
-        task:
-          args.task ||
-          stdinPayload.message ||
-          stdinPayload.title ||
-          'Trabalhando...',
+        task: args.task || payload.message || 'Trabalhando...',
         project,
         active: true,
       }),
     });
   } catch {
-    // Fail open if Dynamic Island is not currently running
     process.exit(0);
   }
 }

@@ -544,7 +544,7 @@ function startProcessScanner() {
   };
 
   runScan();
-  processScanTimer = setInterval(runScan, 12000);
+  processScanTimer = setInterval(runScan, 30000);
 }
 
 function installClaudeCodeHook(): { ok: boolean; path?: string; error?: string } {
@@ -562,27 +562,42 @@ function installClaudeCodeHook(): { ok: boolean; path?: string; error?: string }
     const hookCmd = `node "${hookScript}" --agent claude --port ${activeBridgePort}`;
 
     const hooks = (existing.hooks as Record<string, unknown>) || {};
-    hooks.PreToolUse = [
+
+    // Remove noisy PreToolUse hook if previously installed (it fires on auto-approved tools!)
+    if (Array.isArray(hooks.PreToolUse)) {
+      hooks.PreToolUse = hooks.PreToolUse.filter(
+        (entry: unknown) => !JSON.stringify(entry).includes('island-hook.mjs')
+      );
+      if ((hooks.PreToolUse as unknown[]).length === 0) {
+        delete hooks.PreToolUse;
+      }
+    }
+
+    // PermissionRequest ONLY fires when Claude Code genuinely needs human approval (skips auto-approved tools)
+    hooks.PermissionRequest = [
       {
-        matcher: 'Bash|Edit|Write|MultiEdit',
         hooks: [
           {
             type: 'command',
-            command: `${hookCmd} --event approval`,
+            command: `${hookCmd} --event permission`,
           },
         ],
       },
     ];
+
+    // Notification fires only when Claude explicitly prompts for user attention
     hooks.Notification = [
       {
+        matcher: 'permission_prompt|elicitation_dialog',
         hooks: [
           {
             type: 'command',
-            command: `${hookCmd} --event status`,
+            command: `${hookCmd} --event notification`,
           },
         ],
       },
     ];
+
     hooks.Stop = [
       {
         hooks: [
@@ -600,7 +615,7 @@ function installClaudeCodeHook(): { ok: boolean; path?: string; error?: string }
       JSON.stringify(existing, null, 2),
       'utf8'
     );
-    pushLog('claude', 'Hooks do Claude Code instalados automaticamente', 'info');
+    pushLog('claude', 'Hooks do Claude instalados (somente aprovação real)', 'info');
     broadcastState();
     return { ok: true, path: claudeSettingsFile };
   } catch (err) {
