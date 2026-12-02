@@ -92,6 +92,12 @@ public sealed class BridgeServer : IDisposable
 
         try
         {
+            if (req.HttpMethod == "GET" && (path == "/" || path == "/index.html"))
+            {
+                await WriteHtmlAsync(res, 200, BuildDashboardHtml());
+                return;
+            }
+
             if (req.HttpMethod == "GET" && path == "/api/health")
             {
                 await WriteJsonAsync(res, 200, new
@@ -191,6 +197,82 @@ public sealed class BridgeServer : IDisposable
         res.ContentLength64 = bytes.Length;
         await res.OutputStream.WriteAsync(bytes);
         res.Close();
+    }
+
+    private static async Task WriteHtmlAsync(HttpListenerResponse res, int statusCode, string html)
+    {
+        var bytes = Encoding.UTF8.GetBytes(html);
+        res.StatusCode = statusCode;
+        res.ContentType = "text/html; charset=utf-8";
+        res.ContentLength64 = bytes.Length;
+        await res.OutputStream.WriteAsync(bytes);
+        res.Close();
+    }
+
+    private string BuildDashboardHtml()
+    {
+        var hookPath = ClaudeHookInstaller.GetHookScriptPath().Replace("\\", "/");
+        return $@"<!doctype html>
+<html lang=""pt-BR"">
+<head>
+<meta charset=""utf-8""/>
+<meta name=""viewport"" content=""width=device-width,initial-scale=1""/>
+<title>Dynamic Island Bridge — {BaseUrl}</title>
+<style>
+  body {{ margin:0; font-family:-apple-system,Segoe UI,system-ui,sans-serif; background:radial-gradient(circle at 20% 20%,#16203a,#090b12 65%); color:#f8fafc; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }}
+  .card {{ max-width:680px; width:100%; background:rgba(16,19,29,.82); border:1px solid rgba(255,255,255,.14); border-radius:24px; padding:26px; box-shadow:0 24px 60px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.2); }}
+  h1 {{ margin:0 0 6px; font-size:20px; display:flex; align-items:center; gap:10px; }}
+  .badge {{ font-size:11px; padding:3px 10px; border-radius:999px; background:rgba(34,197,94,.2); border:1px solid rgba(74,222,128,.4); color:#86efac; }}
+  p {{ margin:0 0 18px; color:#94a3b8; font-size:13.5px; line-height:1.5; }}
+  .sec {{ background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:14px; margin-bottom:12px; }}
+  .sec h2 {{ margin:0 0 8px; font-size:13px; color:#e2e8f0; }}
+  pre {{ margin:0; background:#07090f; border:1px solid rgba(255,255,255,.08); padding:10px 12px; border-radius:10px; font-size:12px; color:#7dd3fc; overflow-x:auto; }}
+  .btns {{ display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }}
+  button {{ cursor:pointer; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.08); color:#fff; padding:8px 14px; border-radius:999px; font-size:12.5px; font-weight:600; }}
+  button:hover {{ background:rgba(255,255,255,.16); }}
+  .ok {{ color:#6ee7b7; font-size:12px; margin-top:8px; min-height:18px; }}
+</style>
+</head>
+<body>
+  <div class=""card"">
+    <h1>Dynamic Island Bridge <span class=""badge"">Online • .NET 8</span></h1>
+    <p>Esta é a API local da sua Dynamic Island (<code>{BaseUrl}</code>). O <b>Claude Code</b> já conecta em 1 clique pelo botão <b>Instalar</b> na ilha. Para outros agentes (AGY, Codex, Grok ou scripts), use os comandos abaixo:</p>
+
+    <div class=""sec"">
+      <h2>1. Testar notificação agora na Dynamic Island</h2>
+      <div class=""btns"">
+        <button onclick=""testApproval('claude','Bash','git push origin main')"">Testar Claude</button>
+        <button onclick=""testApproval('agy','EditFile','MainWindow.xaml')"">Testar AGY</button>
+        <button onclick=""testApproval('codex','Shell','dotnet publish')"">Testar Codex</button>
+        <button onclick=""testApproval('grok','Deploy','vercel --prod')"">Testar Grok</button>
+      </div>
+      <div id=""status"" class=""ok""></div>
+    </div>
+
+    <div class=""sec"">
+      <h2>2. Via CLI Hook (AGY / Codex / Scripts)</h2>
+      <pre>node ""{hookPath}"" --agent agy --event approval --tool Shell --command ""npm run build""</pre>
+    </div>
+
+    <div class=""sec"">
+      <h2>3. Via REST API (Grok / qualquer linguagem)</h2>
+      <pre>curl -X POST ""{BaseUrl}/api/approval?wait=true"" -H ""Content-Type: application/json"" -d '{{""agent"":""grok"",""tool"":""Deploy"",""title"":""Confirmar deploy?"",""command"":""vercel --prod""}}'</pre>
+    </div>
+  </div>
+<script>
+async function testApproval(agent, tool, command) {{
+  document.getElementById('status').textContent = 'Enviando notificação para a Dynamic Island...';
+  const r = await fetch('/api/approval?wait=true', {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json' }},
+    body: JSON.stringify({{ agent, tool, title: 'Permitir ' + tool + '?', command }})
+  }});
+  const d = await r.json();
+  document.getElementById('status').textContent = 'Resposta recebida da ilha: ' + (d.decision === 'allow' ? '✅ Aprovado' : '❌ Recusado');
+}}
+</script>
+</body>
+</html>";
     }
 
     public void Dispose()
