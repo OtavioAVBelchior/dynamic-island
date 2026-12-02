@@ -34,6 +34,13 @@ public partial class App : System.Windows.Application
         _singleInstanceMutex = new Mutex(true, "DynamicIslandWindows11_SingleInstance_v2", out bool createdNew);
         if (!createdNew)
         {
+            // Bring existing instance to the current cursor monitor and reveal it!
+            try
+            {
+                using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMilliseconds(800) };
+                client.PostAsync("http://127.0.0.1:47891/api/show", null).GetAwaiter().GetResult();
+            }
+            catch { }
             Shutdown();
             return;
         }

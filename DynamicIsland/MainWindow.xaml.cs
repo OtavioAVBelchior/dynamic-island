@@ -29,12 +29,23 @@ public partial class MainWindow : Window
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_SHOWWINDOW = 0x0040;
 
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr hwnd, int index);
 
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+
+    private readonly DispatcherTimer _topmostTimer = new();
 
     private readonly BridgeServer _bridge = new(47891);
     private readonly Dictionary<AgentId, AgentStatusInfo> _agents = new();
@@ -66,7 +77,7 @@ public partial class MainWindow : Window
             };
         }
 
-        _idleTimer.Interval = TimeSpan.FromSeconds(3.2);
+        _idleTimer.Interval = TimeSpan.FromSeconds(5.0);
         _idleTimer.Tick += (_, _) =>
         {
             _idleTimer.Stop();
@@ -75,6 +86,9 @@ public partial class MainWindow : Window
                 SetMode(IslandMode.Hidden);
             }
         };
+
+        _topmostTimer.Interval = TimeSpan.FromSeconds(1.5);
+        _topmostTimer.Tick += (_, _) => EnforceTopmost();
 
         _processTimer.Interval = TimeSpan.FromSeconds(25);
         _processTimer.Tick += (_, _) => ScanProcesses();
@@ -119,8 +133,33 @@ public partial class MainWindow : Window
 
         // Peek briefly on startup, then auto-hide cleanly
         SetMode(IslandMode.Compact, force: true);
+        EnforceTopmost();
         _idleTimer.Start();
+        _topmostTimer.Start();
         _processTimer.Start();
+    }
+
+    private void EnforceTopmost()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+    }
+
+    private void MoveToCursorMonitorAndReveal()
+    {
+        var cursor = WinForms.Cursor.Position;
+        var screens = WinForms.Screen.AllScreens;
+        int idx = Array.FindIndex(screens, s => s.Bounds.Contains(cursor));
+        if (idx >= 0) _selectedScreenIndex = idx;
+        PositionOnSelectedScreen();
+        _isExpanded = true;
+        SetMode(IslandMode.Expanded, force: true);
+        EnforceTopmost();
+        RebuildTrayMenu();
     }
 
     private void SetupBridge()
@@ -164,6 +203,11 @@ public partial class MainWindow : Window
                 _pendingApprovals.RemoveAll(a => a.Id == id);
                 AdvanceAfterApproval();
             });
+        };
+
+        _bridge.ShowRequested += () =>
+        {
+            Dispatcher.Invoke(MoveToCursorMonitorAndReveal);
         };
 
         _bridge.Start();
@@ -316,6 +360,7 @@ public partial class MainWindow : Window
         IslandShell.BeginAnimation(WidthProperty, new DoubleAnimation(targetWidth, dur) { EasingFunction = ease });
         IslandSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(targetY, dur) { EasingFunction = ease });
         IslandShell.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(200)));
+        EnforceTopmost();
     }
 
     private void WakeBriefly()
@@ -719,6 +764,7 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         _idleTimer.Stop();
+        _topmostTimer.Stop();
         _processTimer.Stop();
         _bridge.Dispose();
         if (_trayIcon != null)

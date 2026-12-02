@@ -22,6 +22,7 @@ public sealed class BridgeServer : IDisposable
     public event Action<StatusPayload>? AgentStatusReceived;
     public event Action<ApprovalRequest>? ApprovalRequested;
     public event Action<string, string>? ApprovalResolvedExternally;
+    public event Action? ShowRequested;
 
     public BridgeServer(int startPort = 47891)
     {
@@ -101,6 +102,13 @@ public sealed class BridgeServer : IDisposable
                     port = Port,
                     timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 });
+                return;
+            }
+
+            if (req.HttpMethod == "POST" && path == "/api/show")
+            {
+                ShowRequested?.Invoke();
+                await WriteJsonAsync(res, 200, new { ok = true });
                 return;
             }
 
